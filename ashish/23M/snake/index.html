@@ -332,8 +332,27 @@ body {
 (()=>{
 const $=id=>document.getElementById(id),cv=$('c'),ctx=cv.getContext('2d'),W=cv.width,N=18,PAD=14,C=(W-2*PAD)/N,TAU=Math.PI*2;
 const ov=$('overlay'),ot=$('ot'),os=$('os'),go=$('go');
-let best=0,mute=false;try{best=+localStorage.getItem('gsBest')||0;mute=localStorage.getItem('gsMute')==='1'}catch(e){}
-$('best').textContent=best;$('snd').textContent=mute?'🔇':'🔊';
+const SB_URL="https://yfqrtqtglgeakpuvvave.supabase.co";
+const SB_KEY="sb_publishable_XMbNT1eYWwKWOz0aQGlTmQ_KpJYbim9";
+async function loadGlobalBest(){
+  try{
+    const r=await fetch(SB_URL+"/rest/v1/game_record?id=eq.1&select=best",{headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY}});
+    if(!r.ok) return;
+    const d=await r.json();
+    if(d[0]){best=Math.max(best,Number(d[0].best)||0);$('best').textContent=best;}
+  }catch(e){console.warn("Global score unavailable",e);}
+}
+async function saveGlobalBest(value){
+  try{
+    const r=await fetch(SB_URL+"/rest/v1/rpc/update_global_best",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({new_score:value})});
+    if(!r.ok) throw new Error("Score save failed");
+    const v=await r.json();
+    best=Math.max(best,Number(v)||0);
+    $('best').textContent=best;
+  }catch(e){console.warn("Global score save failed",e);}
+}
+let best=0,mute=false;try{mute=localStorage.getItem('gsMute')==='1'}catch(e){}
+$('best').textContent=best;$('snd').textContent=mute?'🔇':'🔊';loadGlobalBest();
 let ac;const tone=(f,d=.1,ty='square',v=.05,f2)=>{if(mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=ty;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}};
 $('snd').onclick=e=>{e.stopPropagation();mute=!mute;$('snd').textContent=mute?'🔇':'🔊';try{localStorage.setItem('gsMute',mute?1:0)}catch(x){}};
 
@@ -360,7 +379,7 @@ const add=n=>{
  score+=n;$('score').textContent=score;
  if(score>best){
   best=score;newBest=true;$('best').textContent=best;
-  try{localStorage.setItem('gsBest',String(best))}catch(e){}
+  saveGlobalBest(best);
  }
 };
 const ivl=()=>Math.max(72,150-eaten*2.5)*(gt<slowUntil?1.7:1);
